@@ -1,48 +1,59 @@
 #!/bin/bash
-# Destroy HR Attrition Agent Infrastructure
+set -euo pipefail
 
-set -e
+AWS_PROFILE="${AWS_PROFILE:-hds-dev}"
+AWS_REGION="${AWS_REGION:-us-east-1}"
+export AWS_PROFILE AWS_REGION
 
-echo "🗑️ Destroying HR Attrition Agent Infrastructure"
-echo "==============================================="
+echo "🗑️  HR Attrition Agent — Destroy"
+echo "================================="
+echo "  Profile : $AWS_PROFILE"
+echo "  Region  : $AWS_REGION"
+echo ""
 
-# Check if AWS CLI is configured
-if ! aws sts get-caller-identity &> /dev/null; then
-    echo "❌ AWS CLI not configured."
-    exit 1
-fi
+cd "$(dirname "$0")/terraform"
 
-# Navigate to terraform directory
-cd terraform
-
-# Check if terraform is initialized
 if [ ! -d ".terraform" ]; then
-    echo "❌ Terraform not initialized. Run ./deploy.sh first."
-    exit 1
+  echo "❌ Terraform not initialized. Run ./deploy.sh first."
+  exit 1
 fi
 
-# Ask for confirmation
-echo "⚠️ This will destroy all resources including:"
-echo "  - AgentCore runtime and tools"
-echo "  - RDS PostgreSQL database"
-echo "  - S3 buckets and data"
+echo "⚠️  This will permanently destroy:"
+echo "  - AgentCore Runtime, Gateway, Memory"
 echo "  - ECR repository and images"
+echo "  - Lambda functions"
+echo "  - DynamoDB employees table"
+echo "  - S3 buckets and all data"
+echo "  - Cognito user pool"
+echo "  - KMS keys, SSM parameters, Secrets"
 echo "  - IAM roles and policies"
+echo "  - Bedrock Guardrails"
 echo ""
-read -p "🗑️ Are you sure you want to destroy everything? (y/N): " -n 1 -r
-echo
-if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-    echo "❌ Destruction cancelled."
-    exit 1
-fi
+read -p "Are you sure? Type 'destroy' to confirm: " CONFIRM
+[ "$CONFIRM" = "destroy" ] || { echo "Cancelled."; exit 1; }
 
-# Destroy infrastructure
-echo "🏗️ Destroying infrastructure..."
-terraform destroy -auto-approve
+# ── Empty S3 buckets (required before destroy) ────────────────────────────────
+echo ""
+echo "🪣 Emptying S3 buckets..."
+for OUTPUT in data_bucket results_bucket; do
+  BUCKET=$(terraform output -raw $OUTPUT 2>/dev/null || true)
+  if [ -n "$BUCKET" ]; then
+    echo "  Emptying s3://$BUCKET"
+    aws s3 rm s3://$BUCKET --recursive --region $AWS_REGION 2>/dev/null || true
+  fi
+done
+
+# ── Terraform destroy ─────────────────────────────────────────────────────────
+echo ""
+echo "🏗️  Running terraform destroy..."
+terraform destroy \
+  -var="aws_region=$AWS_REGION" \
+  -auto-approve
 
 echo ""
-echo "🎉 Infrastructure destroyed successfully!"
+echo "✅ Infrastructure destroyed."
 echo ""
-echo "📝 Note: Some resources may take time to fully delete."
-echo "Check AWS console for any remaining resources."</content>
-<parameter name="filePath">/Users/ncgiri/bedrock-agentic-ai/hr-attrition-agent/destroy.sh
+echo "📝 The Terraform state bucket is NOT managed by Terraform."
+echo "   Delete it manually if no longer needed:"
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+echo "   aws s3 rb s3://hr-attrition-tfstate-${ACCOUNT_ID} --force"
