@@ -1,0 +1,28 @@
+[
+  {
+    "source_type": "hris",
+    "source_name": "workday",
+    "credentials_secret": "hr-data-collection/workday-api",
+    "endpoint_url": "https://your-workday-instance.com/api/v1"
+  },
+  {
+    "source_type": "database",
+    "source_name": "hr_database",
+    "credentials_secret": "hr-data-collection/hr-db"
+  },
+  {
+    "source_type": "communication",
+    "source_name": "slack",
+    "credentials_secret": "hr-data-collection/slack-api"
+  },
+  {
+    "source_type": "survey",
+    "source_name": "employee_survey",
+    "credentials_secret": "hr-data-collection/qualtrics-api"
+  },
+  {
+    "source_type": "file",
+    "source_name": "uploaded_csv",
+    "file_path": "s3://your-bucket/uploads/hr-data.csv"
+  }
+]

@@ -1,0 +1,4 @@
+bucket       = "your-terraform-state-bucket"
+region       = "us-east-1"
+use_lockfile = true   # uses S3 native locking, no DynamoDB table needed
+encrypt      = true
